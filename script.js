@@ -12,6 +12,7 @@ import {
 
 const BANGLADESH_TIME_ZONE = 'Asia/Dhaka';
 const THEME_STORAGE_KEY = 'calendar-theme';
+const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 let currentCalendarDate;
 let selectedCalendarDate = null;
 
@@ -39,7 +40,7 @@ function normalizeDate(value) {
     return new Date(value.getFullYear(), value.getMonth(), value.getDate(), 12);
   }
 
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  const match = ISO_DATE_PATTERN.exec(value);
   if (!match) {
     throw new TypeError('Date must use the YYYY-MM-DD format.');
   }
@@ -176,7 +177,7 @@ function populateCalendarGrid(selectedDate = null) {
     calendarRow.appendChild(cell);
   }
 
-  document.getElementById('bangla-month-year').textContent =
+  monthHeading.textContent =
     `${toBanglaName(selected.banglaDate.month)} ${toBanglaNumber(selected.banglaDate.year)}`;
 
   const firstVisibleDate = visibleDates[0];
@@ -196,76 +197,131 @@ function populateCalendarGrid(selectedDate = null) {
     && selected.banglaDate.month === 'Boishakh';
 }
 
-const modal = document.getElementById('date-modal');
+const dateDialog = document.getElementById('date-modal');
+const dateForm = document.getElementById('date-form');
 const datePicker = document.getElementById('date-picker');
+const datePickerError = document.getElementById('date-picker-error');
 const sidebar = document.getElementById('sidebar');
 const menuToggle = document.getElementById('menu-toggle');
+const todayButton = document.getElementById('go-to-today');
+const monthHeading = document.getElementById('bangla-month-year');
 const previousMonthButton = document.getElementById('previous-month-btn');
 const historicalEstimateWarning = document.getElementById('historical-estimate-warning');
 
 datePicker.min = EARLIEST_SUPPORTED_GREGORIAN_DATE;
 
 function setSidebar(open) {
-  sidebar.classList.toggle('open', open);
-  sidebar.setAttribute('aria-hidden', String(!open));
   menuToggle.setAttribute('aria-expanded', String(open));
   menuToggle.setAttribute('aria-label', open ? 'মেনু বন্ধ করুন' : 'মেনু খুলুন');
-}
 
-function setModal(open) {
-  modal.classList.toggle('is-open', open);
-  modal.setAttribute('aria-hidden', String(!open));
+  if (!open && sidebar.contains(document.activeElement)) {
+    menuToggle.focus();
+  }
+
+  sidebar.classList.toggle('open', open);
+  sidebar.setAttribute('aria-hidden', String(!open));
+  sidebar.inert = !open;
 
   if (open) {
-    datePicker.focus();
+    todayButton.focus();
   }
 }
 
+function clearDatePickerError() {
+  datePickerError.textContent = '';
+  datePicker.removeAttribute('aria-invalid');
+}
+
+function showDatePickerError(message) {
+  datePickerError.textContent = message;
+  datePicker.setAttribute('aria-invalid', 'true');
+  datePicker.focus();
+}
+
 menuToggle.addEventListener('click', () => {
-  setSidebar(!sidebar.classList.contains('open'));
+  setSidebar(sidebar.inert);
 });
 
 document.getElementById('go-to-date').addEventListener('click', () => {
   setSidebar(false);
-  setModal(true);
+  clearDatePickerError();
+  dateDialog.showModal();
 });
 
-document.querySelector('.close').addEventListener('click', () => setModal(false));
+function closeDateDialog(focusTarget = menuToggle) {
+  dateDialog.close();
+  focusTarget.focus();
+}
 
-window.addEventListener('click', (event) => {
-  if (event.target === modal) {
-    setModal(false);
+dateDialog.querySelector('.close').addEventListener('click', () => closeDateDialog());
+
+dateDialog.addEventListener('cancel', (event) => {
+  event.preventDefault();
+  closeDateDialog();
+});
+
+function isBackdropClick(event) {
+  if (event.target !== dateDialog) {
+    return false;
   }
 
-  if (
-    sidebar.classList.contains('open')
-    && !sidebar.contains(event.target)
-    && event.target !== menuToggle
-  ) {
+  const { left, top, right, bottom } = dateDialog.getBoundingClientRect();
+  return event.clientX < left || event.clientX >= right
+    || event.clientY < top || event.clientY >= bottom;
+}
+
+let pointerStartedOnBackdrop = false;
+dateDialog.addEventListener('pointerdown', (event) => {
+  pointerStartedOnBackdrop = isBackdropClick(event);
+});
+
+dateDialog.addEventListener('click', (event) => {
+  if (pointerStartedOnBackdrop && isBackdropClick(event)) {
+    closeDateDialog();
+  }
+  pointerStartedOnBackdrop = false;
+});
+
+window.addEventListener('click', (event) => {
+  if (!sidebar.inert && !sidebar.contains(event.target) && event.target !== menuToggle) {
     setSidebar(false);
   }
 });
 
 window.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') {
-    setModal(false);
+  if (event.key === 'Escape' && !dateDialog.open && !sidebar.inert) {
     setSidebar(false);
   }
 });
 
-document.getElementById('go-btn').addEventListener('click', () => {
-  if (!datePicker.value) {
-    return;
-  }
+datePicker.addEventListener('input', clearDatePickerError);
 
-  if (!datePicker.checkValidity()) {
-    datePicker.reportValidity();
+datePicker.addEventListener('invalid', (event) => {
+  event.preventDefault();
+  const { badInput, valueMissing, rangeUnderflow } = datePicker.validity;
+
+  if (badInput) {
+    showDatePickerError('একটি সম্পূর্ণ ও বৈধ তারিখ লিখুন।');
+  } else if (valueMissing) {
+    showDatePickerError('একটি তারিখ নির্বাচন করুন।');
+  } else if (rangeUnderflow) {
+    showDatePickerError('১৪ এপ্রিল ১৯৪৭ বা তার পরের তারিখ নির্বাচন করুন।');
+  } else {
+    showDatePickerError('একটি বৈধ তারিখ নির্বাচন করুন।');
+  }
+});
+
+dateForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+
+  if (!ISO_DATE_PATTERN.test(datePicker.value)) {
+    showDatePickerError('চার অঙ্কের বছরসহ একটি বৈধ তারিখ লিখুন।');
     return;
   }
 
   selectedCalendarDate = normalizeDate(datePicker.value);
   populateCalendarGrid(selectedCalendarDate);
-  setModal(false);
+  closeDateDialog(monthHeading);
 });
 
 previousMonthButton.addEventListener('click', () => {
@@ -276,7 +332,7 @@ document.getElementById('next-month-btn').addEventListener('click', () => {
   populateCalendarGrid(getNextBanglaMonthStart(currentCalendarDate));
 });
 
-document.getElementById('go-to-today').addEventListener('click', () => {
+todayButton.addEventListener('click', () => {
   selectedCalendarDate = null;
   populateCalendarGrid();
   setSidebar(false);

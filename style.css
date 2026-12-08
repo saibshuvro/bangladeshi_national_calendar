@@ -6,6 +6,7 @@
   --surface-muted: #0c1d16;
   --text: #f6fbf8;
   --muted: #bbcec4;
+  --outside-month-text: #9aaba3;
   --border: #2b4d3e;
   --accent: #42c784;
   --accent-strong: #8de1b2;
@@ -46,6 +47,7 @@ body {
   --surface-muted: #f7faf8;
   --text: #102219;
   --muted: #4f665a;
+  --outside-month-text: #5e7168;
   --border: #c9dbd0;
   --accent: #08783f;
   --accent-strong: #075d34;
@@ -53,6 +55,7 @@ body {
   --today-text: #ffffff;
   --warning: #7a4d00;
   --warning-bg: #fff4d6;
+  --danger: #9c2525;
   --shadow: 0 18px 45px rgb(29 69 47 / 12%);
 }
 
@@ -72,7 +75,8 @@ button {
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
-summary:focus-visible {
+summary:focus-visible,
+#bangla-month-year:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 3px;
 }
@@ -361,8 +365,7 @@ h2 {
 }
 
 .calendar-cell.outside-month {
-  color: var(--muted);
-  opacity: 0.58;
+  color: var(--outside-month-text);
 }
 
 .calendar-cell.unsupported-date {
@@ -388,7 +391,6 @@ h2 {
   border: 2px solid var(--accent);
   border-radius: 0.45rem;
   box-shadow: 0 0 0 3px rgb(66 199 132 / 18%);
-  opacity: 1;
 }
 
 .calendar-cell.today {
@@ -396,9 +398,9 @@ h2 {
   color: var(--today-text);
 }
 
+.calendar-cell.outside-month .english-date,
 .calendar-cell.today .english-date {
   color: inherit;
-  opacity: 0.78;
 }
 
 .calendar-cell.selected {
@@ -461,36 +463,35 @@ h2 {
 
 .modal {
   position: fixed;
-  z-index: 1500;
   inset: 0;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  padding: 1rem;
-  background: rgb(0 0 0 / 70%);
-}
-
-.modal.is-open {
-  display: flex;
-}
-
-.modal-content {
-  position: relative;
-  width: min(25rem, 100%);
-  padding: 2rem;
+  width: min(25rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: clamp(1rem, 5vw, 2rem);
+  overflow: auto;
   border: 1px solid var(--border);
   border-radius: 0.85rem;
   background: var(--surface);
+  color: var(--text);
   box-shadow: var(--shadow);
 }
 
-.modal-content label {
+.modal::backdrop {
+  background: rgb(0 0 0 / 70%);
+}
+
+#date-modal-title {
+  padding-inline-end: 2.25rem;
+}
+
+#date-form label {
   display: block;
   margin-bottom: 0.35rem;
   color: var(--muted);
 }
 
-.modal-content input[type="date"] {
+#date-picker {
   width: 100%;
   padding: 0.65rem;
   border: 1px solid var(--border);
@@ -500,8 +501,15 @@ h2 {
 }
 
 .date-picker-help {
-  margin: 0.45rem 0 1rem;
+  margin: 0.45rem 0 0.35rem;
   color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.date-picker-error {
+  min-height: 1lh;
+  margin: 0 0 0.6rem;
+  color: var(--danger);
   font-size: 0.85rem;
 }
 
@@ -513,6 +521,9 @@ h2 {
   position: absolute;
   top: 0.55rem;
   right: 0.7rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
   border: 0;
   background: transparent;
   color: var(--text);
