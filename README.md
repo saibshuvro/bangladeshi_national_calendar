@@ -9,6 +9,11 @@ according to Dhaka time and pairs Bangla dates with their Gregorian equivalents.
 > This is an independent project and is not an official Bangladesh government
 > website.
 
+Before the 2019 reform, October 16, 2018 fell on **1 Kartik 1425**. After the
+reform extended Ashwin to 31 days, October 16, 2019 still fell in Ashwin, on
+**31 Ashwin 1426**. Both dates are covered by `npm test` and documented in the
+[calendar validation record](docs/calendar-validation.md#representative-expectations).
+
 ## Why this project exists
 
 Bangla calendars used in Bangladesh and traditional calendars used in West
